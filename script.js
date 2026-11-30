@@ -1,5 +1,20 @@
-// In-memory storage (data persists only during the session)
-let tasks = {};
+const STORAGE_KEY = 'monthly-tasks-v1';
+function loadTasks() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {};
+        const valid = {};
+        for (const [month, list] of Object.entries(saved)) {
+            if (!/^\d{4}-\d{1,2}$/.test(month) || !Array.isArray(list)) continue;
+            valid[month] = list.filter(task => task &&
+                ['string', 'number'].includes(typeof task.id) && typeof task.text === 'string' &&
+                typeof task.completed === 'boolean' && typeof task.date === 'string' &&
+                Number.isFinite(Date.parse(task.date)));
+        }
+        return valid;
+    } catch { return {}; }
+}
+let tasks = loadTasks();
 let currentDate = new Date();
 let currentFilter = 'all';
 
@@ -25,6 +40,8 @@ function getCurrentTasks() {
 function saveCurrentTasks(taskList) {
     const key = getMonthKey();
     tasks[key] = taskList;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+    catch { console.warn('Browser storage is unavailable. Tasks will only last for this session.'); }
 }
 
 function addTask() {
@@ -34,7 +51,7 @@ function addTask() {
     if (taskText) {
         const currentTasks = getCurrentTasks();
         const newTask = {
-            id: Date.now(),
+            id: crypto.randomUUID(),
             text: taskText,
             completed: false,
             date: new Date().toISOString()
@@ -98,21 +115,34 @@ function renderTasks() {
         return;
     }
 
-    tasksList.innerHTML = currentTasks.map(task => `
-        <li class="task-item ${task.completed ? 'completed' : ''}" data-id="${task.id}">
-            <input 
-                type="checkbox" 
-                class="task-checkbox" 
-                ${task.completed ? 'checked' : ''}
-                onchange="toggleTask(${task.id})"
-            >
-            <span class="task-text">${task.text}</span>
-            <span class="task-date">${new Date(task.date).toLocaleDateString()}</span>
-            <div class="task-actions">
-                <button class="delete-btn" onclick="deleteTask(${task.id})">🗑️</button>
-            </div>
-        </li>
-    `).join('');
+    tasksList.replaceChildren();
+    for (const task of currentTasks) {
+        const item = document.createElement('li');
+        item.className = `task-item ${task.completed ? 'completed' : ''}`;
+        item.dataset.id = task.id;
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'task-checkbox';
+        checkbox.checked = task.completed;
+        checkbox.setAttribute('aria-label', `Complete task: ${task.text}`);
+        checkbox.addEventListener('change', () => toggleTask(task.id));
+        const text = document.createElement('span');
+        text.className = 'task-text';
+        text.textContent = task.text;
+        const date = document.createElement('span');
+        date.className = 'task-date';
+        date.textContent = new Date(task.date).toLocaleDateString();
+        const actions = document.createElement('div');
+        actions.className = 'task-actions';
+        const remove = document.createElement('button');
+        remove.className = 'delete-btn';
+        remove.textContent = '🗑️';
+        remove.setAttribute('aria-label', `Delete task: ${task.text}`);
+        remove.addEventListener('click', () => deleteTask(task.id));
+        actions.append(remove);
+        item.append(checkbox, text, date, actions);
+        tasksList.append(item);
+    }
 }
 
 // Event Listeners
@@ -122,11 +152,13 @@ document.getElementById('taskInput').addEventListener('keypress', (e) => {
 });
 
 document.getElementById('prevMonth').addEventListener('click', () => {
+    currentDate.setDate(1);
     currentDate.setMonth(currentDate.getMonth() - 1);
     updateMonthDisplay();
 });
 
 document.getElementById('nextMonth').addEventListener('click', () => {
+    currentDate.setDate(1);
     currentDate.setMonth(currentDate.getMonth() + 1);
     updateMonthDisplay();
 });
