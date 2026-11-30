@@ -9,7 +9,7 @@
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 
-### 🔗 [Live Demo →](https://your-vercel-url.vercel.app)
+Open `index.html` locally or deploy this static site to your preferred host.
 
 </div>
 
@@ -97,3 +97,15 @@ To deploy your own:
 <div align="center">
   Made with 💜 by Aryan
 </div>
+
+## Data and verification
+
+Tasks are saved in this browser using localStorage and grouped by month. Clearing
+site data removes them; they are not synced between devices. Task text is rendered
+as text, so HTML pasted into a task cannot create page elements.
+
+Run the regression checks with Node.js 20 or later:
+
+```sh
+node --test tests/tasks.test.cjs
+```
